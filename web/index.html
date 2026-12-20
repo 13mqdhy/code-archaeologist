@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code-Archaeologist</title>
+<style>
+  :root {
+    --bg:#17120e; --panel:#221a14; --panel2:#2c2219; --text:#f1e8dc; --muted:#a8977f; --line:#3b2e22;
+    --accent:#e0a458; --accent2:#7fc8a9; --bad:#e26d5c; --ok:#7fc8a9; --onaccent:#1b1208; --shadow:0 6px 24px #0006;
+  }
+  :root[data-theme=light] {
+    --bg:#f6f0e6; --panel:#fffaf1; --panel2:#f0e6d4; --text:#2a2117; --muted:#7a6a55; --line:#dccfb8;
+    --accent:#b8741f; --accent2:#2f8f6b; --bad:#c2402e; --ok:#2f8f6b; --onaccent:#fff; --shadow:0 6px 24px #0002;
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width:1180px; margin:0 auto; padding:0 16px 70px; }
+  .top { display:flex; align-items:center; gap:12px; padding:20px 0 6px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:28px; letter-spacing:.3px; flex:1; }
+  h1 span { color:var(--accent); }
+  .tag { color:var(--muted); margin:2px 0 0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px; margin-top:16px; box-shadow:var(--shadow); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  input[type=text], textarea, select { flex:1; min-width:0; font:inherit; color:var(--text); background:var(--panel2);
+        border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  input:focus, textarea:focus, button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  textarea { width:100%; min-height:70px; font-family:ui-monospace,Consolas,monospace; font-size:14px; }
+  button { font:inherit; border:1px solid var(--line); background:var(--panel2); color:var(--text);
+           border-radius:10px; padding:9px 14px; cursor:pointer; transition:.15s; }
+  button:hover { border-color:var(--accent); transform:translateY(-1px); }
+  button.go { background:var(--accent); color:var(--onaccent); border-color:transparent; font-weight:700; }
+  button:disabled { opacity:.6; cursor:wait; transform:none; }
+  .chip { font-size:13px; padding:4px 10px; color:var(--muted); border-radius:20px; }
+  .icon { padding:7px 11px; }
+  /* progress */
+  #prog { margin-top:12px; display:none; }
+  .steps { display:flex; gap:6px; flex-wrap:wrap; }
+  .step { font-size:12px; padding:3px 10px; border-radius:20px; background:var(--panel2); color:var(--muted); }
+  .step.on { background:var(--accent); color:var(--onaccent); font-weight:700; animation:pulse 1.2s infinite; }
+  .step.done { color:var(--ok); }
+  @keyframes pulse { 50% { opacity:.6; } }
+  #log { margin-top:8px; color:var(--muted); font-size:13px; font-family:ui-monospace,Consolas,monospace; white-space:pre-wrap; }
+  #err { color:var(--bad); margin-top:8px; }
+  /* tabs */
+  nav { display:flex; gap:6px; flex-wrap:wrap; margin-top:18px; position:sticky; top:0; z-index:5; background:var(--bg);
+        padding:8px 0; border-bottom:1px solid var(--line); }
+  nav button.on { background:var(--accent); color:var(--onaccent); border-color:transparent; font-weight:700; }
+  nav .sp { flex:1; }
+  h2 { margin:0 0 8px; font-size:22px; }
+  h3 { margin:22px 0 8px; font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.7px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:12px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; }
+  .kpi { background:var(--panel2); border-radius:14px; padding:14px; border:1px solid var(--line); }
+  .kpi .n { font-size:28px; font-weight:800; color:var(--accent); line-height:1.1; }
+  .kpi .l { color:var(--muted); font-size:13px; margin-top:4px; }
+  .hl { background:var(--panel2); border-radius:12px; padding:12px; border-left:4px solid var(--accent); }
+  .hl b { display:block; margin-bottom:2px; }
+  .hl small { color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.5px; white-space:nowrap; }
+  th.sortable { cursor:pointer; user-select:none; }
+  th.sortable:hover { color:var(--accent); }
+  tbody tr:hover { background:var(--panel2); }
+  .mono { font-family:ui-monospace,Consolas,monospace; font-size:13px; word-break:break-all; }
+  .muted { color:var(--muted); }
+  .bar { height:10px; border-radius:5px; background:var(--panel2); min-width:70px; overflow:hidden; border:1px solid var(--line); }
+  .bar i { display:block; height:100%; background:linear-gradient(90deg,var(--accent),var(--bad)); }
+  .bar.g i { background:var(--accent2); }
+  .pill { display:inline-block; font-size:12px; padding:1px 9px; border-radius:20px; background:var(--panel2); margin:1px 3px 1px 0; border:1px solid var(--line); }
+  .pill.bad { color:var(--bad); } .pill.ok { color:var(--ok); }
+  .banner { padding:10px 12px; border-radius:10px; background:var(--panel2); border-left:4px solid var(--accent2); margin:8px 0; }
+  .banner.warn { border-left-color:var(--accent); }
+  .chap { padding:10px 0 10px 16px; border-left:2px solid var(--line); position:relative; }
+  .chap:before { content:""; position:absolute; left:-6px; top:16px; width:10px; height:10px; border-radius:50%; background:var(--accent); }
+  .chap b { color:var(--accent); }
+  svg text { fill:var(--text); font:12px system-ui,sans-serif; }
+  .hidden { display:none !important; }
+  .scroll { overflow-x:auto; }
+  .filter { max-width:320px; margin:6px 0; }
+  .link { color:var(--accent); cursor:pointer; text-decoration:underline dotted; background:none; border:0; padding:0; font:inherit; }
+  .link:hover { transform:none; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  @media (max-width:800px) { .two { grid-template-columns:1fr; } h1 { font-size:22px; } }
+  /* chat */
+  #chat { display:flex; flex-direction:column; gap:12px; margin:12px 0; max-height:560px; overflow:auto; }
+  .msg { padding:12px 14px; border-radius:14px; max-width:92%; white-space:pre-wrap; word-wrap:break-word; }
+  .msg.me { align-self:flex-end; background:var(--accent); color:var(--onaccent); }
+  .msg.ai { align-self:flex-start; background:var(--panel2); border:1px solid var(--line); }
+  .msg small { display:block; color:var(--muted); margin-top:8px; white-space:normal; }
+  .msg.me small { color:inherit; }
+  .cite { font-family:ui-monospace,Consolas,monospace; font-size:12px; background:var(--panel); padding:1px 6px; border-radius:6px; border:1px solid var(--line); }
+  .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--accent); color:var(--onaccent);
+           padding:9px 18px; border-radius:30px; font-weight:700; opacity:0; transition:.3s; pointer-events:none; z-index:20; }
+  .toast.show { opacity:1; }
+  #tip { position:fixed; pointer-events:none; background:var(--panel); border:1px solid var(--accent); border-radius:8px;
+         padding:5px 10px; font-size:13px; z-index:30; display:none; box-shadow:var(--shadow); }
+  kbd { background:var(--panel2); border:1px solid var(--line); border-radius:5px; padding:0 6px; font-size:12px; }
+  @media print { nav, #top, .noprint, #searchCard { display:none !important; } .card { box-shadow:none; break-inside:avoid; }
+                 .hidden { display:block !important; } body { background:#fff; color:#000; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top" id="top">
+    <div style="flex:1">
+      <h1>Code<span>-Archaeologist</span></h1>
+      <p class="tag">Dig into any Git repository: its story, the layers of its code, the ghosts, the bugs waiting to happen.</p>
+    </div>
+    <button class="icon" id="theme" title="Switch dark / light" aria-label="Switch theme">&#9788;</button>
+    <button class="icon" id="help" title="Keyboard shortcuts" aria-label="Help">?</button>
+  </div>
+
+  <div class="card" id="searchCard">
+    <div class="row">
+      <input type="text" id="src" list="hist" autocomplete="off" placeholder="GitHub link (https://github.com/owner/repo) or a folder on this computer">
+      <datalist id="hist"></datalist>
+      <button class="go" id="dig">Start the dig</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span class="muted" style="font-size:13px">Try:</span>
+      <button class="chip" data-u="https://github.com/pallets/click">pallets/click</button>
+      <button class="chip" data-u="https://github.com/pallets/flask">pallets/flask</button>
+      <button class="chip" data-u="https://github.com/psf/requests">psf/requests</button>
+      <span id="recent"></span>
+    </div>
+    <div id="prog">
+      <div class="steps" id="steps"></div>
+      <div id="log"></div>
+    </div>
+    <div id="err"></div>
+  </div>
+
+  <div id="results" class="hidden">
+    <nav id="tabs">
+      <button data-t="overview" class="on">Overview</button>
+      <button data-t="story">Story</button>
+      <button data-t="strata">Strata</button>
+      <button data-t="risk">Bug risk</button>
+      <button data-t="lifetimes">Bug lifetimes</button>
+      <button data-t="forensics">Forensics</button>
+      <button data-t="fossils">Fossils &amp; ghosts</button>
+      <button data-t="ask">Ask</button>
+      <span class="sp"></span>
+      <button class="icon noprint" id="exp" title="Download the results as a JSON file">&#8681; JSON</button>
+      <button class="icon noprint" id="prt" title="Print or save as PDF">&#128438; Print</button>
+    </nav>
+    <div id="t-overview" class="card"></div>
+    <div id="t-story" class="card hidden"></div>
+    <div id="t-strata" class="card hidden"></div>
+    <div id="t-risk" class="card hidden"></div>
+    <div id="t-lifetimes" class="card hidden"></div>
+    <div id="t-forensics" class="card hidden"></div>
+    <div id="t-fossils" class="card hidden"></div>
+    <div id="t-ask" class="card hidden"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div id="tip"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const TABS = ["overview", "story", "strata", "risk", "lifetimes", "forensics", "fossils", "ask"];
+let jobId = null, R = null, current = "overview";
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1800); }
+function pct(x) { return Math.round(x * 100) + "%"; }
+
+// ---------- theme
+function applyTheme(t) { document.documentElement.dataset.theme = t; $("#theme").innerHTML = t === "light" ? "&#9790;" : "&#9788;"; }
+applyTheme(store.get("theme", matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+$("#theme").onclick = () => { const t = document.documentElement.dataset.theme === "light" ? "dark" : "light"; store.set("theme", t); applyTheme(t); };
+$("#help").onclick = () => toast("Keys: / search  |  1-8 tabs  |  Esc close");
+
+// ---------- tooltip for charts
+const tip = $("#tip");
+document.addEventListener("mousemove", (e) => {
+  const el = e.target.closest && e.target.closest("[data-tip]");
+  if (!el) { tip.style.display = "none"; return; }
+  tip.textContent = el.dataset.tip; tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - 260) + "px"; tip.style.top = e.clientY + 14 + "px";
+});
+
+// ---------- history
+function renderHistory() {
+  const h = store.get("history", []);
+  $("#hist").innerHTML = h.map((x) => `<option value="${esc(x)}">`).join("");
+  $("#recent").innerHTML = h.slice(0, 3).filter((x) => !/pallets\/(click|flask)|psf\/requests/.test(x))
+    .map((x) => `<button class="chip" data-u="${esc(x)}">${esc(x.replace("https://github.com/", "").slice(-28))}</button>`).join("");
+  document.querySelectorAll(".chip[data-u]").forEach((b) => b.onclick = () => { $("#src").value = b.dataset.u; });
+}
+function remember(src) { store.set("history", [src, ...store.get("history", []).filter((x) => x !== src)].slice(0, 8)); renderHistory(); }
+renderHistory();
+
+// ---------- start a dig
+$("#dig").onclick = start;
+$("#src").addEventListener("keydown", (e) => { if (e.key === "Enter") start(); });
+const STEPS = [["Reading", /Reading the history|Cloning|Updating|Starting/i], ["Story", /Writing the story/i], ["Strata", /Digging/i],
+  ["Risk model", /Training/i], ["Bug lifetimes", /Measuring|Tracing/i], ["Done", /^Done/i]];
+function showProgress(lines) {
+  let idx = 0;
+  lines.forEach((l) => STEPS.forEach((s, i) => { if (s[1].test(l)) idx = Math.max(idx, i); }));
+  $("#steps").innerHTML = STEPS.map((s, i) => `<span class="step ${i < idx ? "done" : i === idx ? "on" : ""}">${i < idx ? "&#10003; " : ""}${s[0]}</span>`).join("");
+}
+async function start() {
+  const source = $("#src").value.trim();
+  $("#err").textContent = ""; $("#log").textContent = "";
+  if (!source) { $("#err").textContent = "Paste a GitHub link or a folder path first."; return; }
+  $("#dig").disabled = true; $("#results").classList.add("hidden"); $("#prog").style.display = "block"; showProgress([]);
+  try {
+    const r = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source }) });
+    const j = await r.json();
+    if (!r.ok) { fail(j.error); return; }
+    jobId = j.id; poll(source);
+  } catch { fail("Could not reach the app. Is start.bat still running?"); }
+}
+function fail(m) { $("#err").textContent = m; $("#dig").disabled = false; $("#prog").style.display = "none"; }
+async function poll(source) {
+  let j;
+  try { j = await (await fetch("/api/job/" + jobId)).json(); } catch { return fail("Lost connection to the app."); }
+  $("#log").textContent = (j.log || []).join("\n"); showProgress(j.log || []);
+  if (j.status === "running") return setTimeout(() => poll(source), 800);
+  $("#dig").disabled = false;
+  if (j.status === "error") return fail(j.error);
+  $("#prog").style.display = "none";
+  R = j.result; remember(source); render();
+}
+
+// ---------- tabs
+document.querySelectorAll("#tabs button[data-t]").forEach((b) => b.onclick = () => showTab(b.dataset.t));
+function showTab(t) {
+  current = t;
+  document.querySelectorAll("#tabs button[data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+  TABS.forEach((n) => $("#t-" + n).classList.toggle("hidden", n !== t));
+  scrollTo({ top: $("#tabs").offsetTop - 4 });
+}
+document.addEventListener("keydown", (e) => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if (e.key === "/" && !typing) { e.preventDefault(); (R && current === "forensics" ? $("#fpath") : $("#src")).focus(); }
+  else if (e.key === "Escape") document.activeElement.blur();
+  else if (!typing && R && /^[1-8]$/.test(e.key)) showTab(TABS[+e.key - 1]);
+});
+$("#exp").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(R, null, 2)], { type: "application/json" }));
+  a.download = "code-archaeologist-" + (R.repo.split(/[\\/]/).pop() || "repo") + ".json"; a.click(); toast("Saved");
+};
+$("#prt").onclick = () => print();
+
+function render() {
+  $("#results").classList.remove("hidden");
+  renderOverview(); renderStory(); renderStrata(); renderRisk(); renderLifetimes(); renderForensics(); renderFossils(); renderAsk();
+  showTab("overview");
+}
+
+// ---------- reusable: sortable + filterable tables
+let tid = 0;
+function table(cols, rows, opts = {}) {
+  const id = "tb" + ++tid;
+  setTimeout(() => {
+    const root = document.getElementById(id); if (!root) return;
+    const body = root.querySelector("tbody"); let data = rows.slice(), sortI = -1, dir = 1;
+    const draw = (q = "") => {
+      body.innerHTML = data.filter((r) => !q || cols.some((c) => String(c.text ? c.text(r) : c.v(r)).toLowerCase().includes(q)))
+        .map((r) => "<tr>" + cols.map((c) => `<td>${c.v(r)}</td>`).join("") + "</tr>").join("");
+      bindFiles(body);
+    };
+    root.querySelectorAll("th.sortable").forEach((th) => th.onclick = () => {
+      const i = +th.dataset.i, c = cols[i]; dir = sortI === i ? -dir : 1; sortI = i;
+      data.sort((a, b) => { const x = c.sort(a), y = c.sort(b); return (x > y ? 1 : x < y ? -1 : 0) * dir; }); draw(root.querySelector(".filter")?.value.toLowerCase() || "");
+    });
+    const f = root.querySelector(".filter"); if (f) f.oninput = () => draw(f.value.toLowerCase());
+    draw();
+  }, 0);
+  return `<div id="${id}">${opts.filter && rows.length > 8 ? '<input class="filter" type="text" placeholder="Filter...">' : ""}
+    <div class="scroll"><table><thead><tr>${cols.map((c, i) => `<th ${c.sort ? `class="sortable" data-i="${i}" title="Click to sort"` : ""}>${esc(c.h)}${c.sort ? " &#8645;" : ""}</th>`).join("")}</tr></thead><tbody></tbody></table></div></div>`;
+}
+const fileLink = (f) => `<button class="link mono" data-file="${esc(f)}" title="Open this file's biography">${esc(f)}</button>`;
+function bindFiles(root) {
+  root.querySelectorAll("[data-file]").forEach((b) => b.onclick = () => { $("#fpath").value = b.dataset.file; showTab("forensics"); biography(); });
+}
+function bar(v, good) { return `<div class="bar ${good ? "g" : ""}" data-tip="${Math.round(v * 100)}%"><i style="width:${Math.round(Math.min(1, v) * 100)}%"></i></div>`; }
+
+// ---------- overview
+function renderOverview() {
+  const S = R.story, T = S.totals, D = R.strata, K = R.risk, B = R.lifetimes, Z = R.danger_zones || [];
+  const kp = [[T.commits.toLocaleString(), "commits"], [T.authors, "people have contributed"], [T.age_years + " yrs", "old (" + T.first + ")"],
+    [pct(T.fix_share), "of commits look like bug fixes"]];
+  if (D.available) kp.push([pct(D.ghost_share), "of living code is ghost code"]);
+  if (B && B.available) kp.push([Math.round(B.median_days) + " days", "median time a bug hid"]);
+  if (K.available) kp.push([K.results[K.best_model].auc, "risk-model AUC (0.5 = guessing)"]);
+  const act = S.people.filter((p) => p.active).length;
+  kp.push([act + " / " + S.people.length, "top contributors still active"]);
+  let busLine = "";
+  const top = S.people[0];
+  if (top) {
+    const tot = S.people.reduce((a, p) => a + p.commits, 0), share = top.commits / tot;
+    busLine = `<div class="banner ${share > 0.5 ? "warn" : ""}"><b>Bus factor check:</b> ${esc(top.name)} made ${pct(share)} of the commits by the top contributors.
+      ${share > 0.5 ? "If they left, much of the project's knowledge would go with them." : "Work is reasonably spread out."}</div>`;
+  }
+  $("#t-overview").innerHTML = `<h2>Overview of ${esc(R.repo.split(/[\\/]/).pop())}</h2><p>${esc(S.intro)}</p>
+    <div class="kpis">${kp.map((k) => `<div class="kpi"><div class="n">${esc(k[0])}</div><div class="l">${esc(k[1])}</div></div>`).join("")}</div>
+    ${busLine}
+    <h3>Activity</h3>${activityChart(S.monthly)}
+    <div class="two">
+      <div><h3>Top danger zones</h3>${Z.length ? Z.slice(0, 5).map((z) => `<div class="hl" style="margin-bottom:8px">${fileLink(z.file)}<br>
+        <small>danger ${Math.round(z.danger * 100)} &bull; ${z.experts.length ? "ask " + esc(z.experts.join(", ")) : "nobody active knows this file"}</small></div>`).join("")
+        : '<p class="muted">None found.</p>'}<button class="link" onclick="showTab('risk')">See all &rarr;</button></div>
+      <div><h3>Try the Ask tab</h3><p class="muted">Ask in plain English, for example:</p>
+        ${["Why did the project go quiet at some point?", "Who should I ask before changing the riskiest file?", "What were the biggest refactors?"].map((q) => `<div><button class="link" data-q="${esc(q)}">&ldquo;${esc(q)}&rdquo;</button></div>`).join("")}</div>
+    </div>`;
+  bindFiles($("#t-overview"));
+  $("#t-overview").querySelectorAll("[data-q]").forEach((b) => b.onclick = () => { showTab("ask"); $("#q").value = b.dataset.q; askRepo(); });
+}
+
+// ---------- story
+function activityChart(rows) {
+  const W = 1000, H = 170, pad = 22;
+  const max = Math.max(...rows.map((r) => r.commits), 1);
+  const bw = (W - pad * 2) / rows.length;
+  let s = `<svg viewBox="0 0 ${W} ${H + 20}" width="100%" role="img" aria-label="Commits per month">`;
+  rows.forEach((r, i) => {
+    const h = (r.commits / max) * (H - 14), fh = (r.fixes / max) * (H - 14), x = pad + i * bw;
+    s += `<g data-tip="${esc(r.month)}: ${r.commits} commits, ${r.fixes} fixes"><rect x="${x}" y="0" width="${Math.max(bw, 1)}" height="${H}" fill="transparent"/>
+      <rect x="${x}" y="${H - h}" width="${Math.max(bw - 0.6, 0.8)}" height="${h}" fill="var(--accent)"/>`;
+    if (fh > 0) s += `<rect x="${x}" y="${H - fh}" width="${Math.max(bw - 0.6, 0.8)}" height="${fh}" fill="var(--bad)"/>`;
+    s += `</g>`;
+  });
+  const step = Math.max(1, Math.ceil(rows.length / 8));
+  rows.forEach((r, i) => { if (i % step === 0) s += `<text x="${pad + i * bw}" y="${H + 16}">${esc(r.month)}</text>`; });
+  return s + `</svg><p class="muted" style="margin:0;font-size:13px">Commits per month. Red = bug fixes. Hover a bar.</p>`;
+}
+function renderStory() {
+  const S = R.story;
+  $("#t-story").innerHTML = `
+    <h2>The story of this repository</h2>
+    <p>${esc(S.intro)}</p>
+    ${R.capped ? '<div class="banner warn">Only the most recent 6,000 commits were read, to keep things fast.</div>' : ""}
+    <h3>Highlights</h3>
+    <div class="grid">${S.highlights.map((h) => `<div class="hl"><b>${esc(h.title)}</b>${esc(h.text)}<br><small>${esc(h.date)}</small></div>`).join("")}</div>
+    <h3>Chapters</h3>
+    ${S.chapters.map((c) => `<div class="chap"><b>Chapter ${c.index}</b> &nbsp;<span class="muted">${esc(c.start)} &ndash; ${esc(c.end)}</span><br>${esc(c.text)}</div>`).join("")}
+    <h3>The people</h3>
+    ${table([
+      { h: "Name", v: (p) => esc(p.name), sort: (p) => p.name.toLowerCase() },
+      { h: "Commits", v: (p) => p.commits, sort: (p) => p.commits },
+      { h: "Lines added", v: (p) => p.added.toLocaleString(), sort: (p) => p.added },
+      { h: "First", v: (p) => esc(p.first) }, { h: "Last", v: (p) => esc(p.last) },
+      { h: "", v: (p) => p.active ? '<span class="pill ok">active</span>' : '<span class="pill">gone quiet</span>' }], S.people, { filter: true })}`;
+}
+
+// ---------- strata
+function mix(a, b, t) { return a.map((v, i) => Math.round(v + (b[i] - v) * t)); }
+function layerColor(i, n) {
+  const stops = [[88, 56, 38], [150, 98, 56], [214, 170, 110], [160, 190, 120], [96, 175, 120]];
+  const t = n <= 1 ? 1 : i / (n - 1), seg = t * (stops.length - 1), k = Math.min(Math.floor(seg), stops.length - 2);
+  const c = mix(stops[k], stops[k + 1], seg - k);
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+function renderStrata() {
+  const D = R.strata;
+  if (!D.available) { $("#t-strata").innerHTML = `<h2>Strata</h2><p>${esc(D.reason)}</p>`; return; }
+  const L = D.layers, W = 1000, H = 440, top = 10, total = H - top * 2 - L.length * 2, minH = 16;
+  let hs = L.map((l) => Math.max(minH, l.share * total));
+  const scale = total / hs.reduce((a, b) => a + b, 0);
+  hs = hs.map((h) => h * scale);
+  let y = top, svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Layers of living code by year">`;
+  [...L].reverse().forEach((l, ri) => {
+    const i = L.length - 1 - ri, h = hs[i];
+    svg += `<g data-tip="${l.year}: ${l.lines.toLocaleString()} living lines"><rect x="0" y="${y}" width="${W * 0.5}" height="${h}" rx="4" fill="${layerColor(i, L.length)}"/>`;
+    svg += `<text x="${W * 0.5 + 14}" y="${y + Math.min(h / 2 + 4, 16)}">${l.year}  \u2022  ${(l.share * 100).toFixed(1)}%  \u2022  ${l.top_authors[0] ? esc(l.top_authors[0].name) : ""}</text></g>`;
+    y += h + 2;
+  });
+  $("#t-strata").innerHTML = `
+    <h2>The strata of the codebase</h2>
+    <p class="muted">Each layer is the code still alive today, grouped by the year it was last written. Oldest soil at the bottom, newest on top. Thicker = more living lines.</p>
+    ${svg}</svg>
+    <p class="muted">Read ${D.files_dug} of ${D.files_total} code files (${D.total_lines.toLocaleString()} living lines).</p>`;
+}
+
+// ---------- risk + danger zones
+function renderRisk() {
+  const K = R.risk, Z = R.danger_zones || [];
+  let html = `<h2>Which files will need a bug fix next?</h2>`;
+  if (Z.length) {
+    html += `<h3>&#9888; Danger zones <span class="muted" style="text-transform:none;letter-spacing:0">(likely to break AND poorly understood)</span></h3>
+      <p class="muted">Danger = bug risk &times; knowledge gap. The knowledge gap is high when the people who wrote a file have left. "Who to ask" are the people who changed the file most in the last year.</p>
+      ${table([
+        { h: "File", v: (z) => fileLink(z.file), sort: (z) => z.file, text: (z) => z.file },
+        { h: "Danger", v: (z) => bar(z.danger) + Math.round(z.danger * 100), sort: (z) => z.danger },
+        { h: "Bug risk", v: (z) => Math.round(z.risk * 100), sort: (z) => z.risk },
+        { h: "Knowledge gap", v: (z) => Math.round(z.knowledge_gap * 100) + "%", sort: (z) => z.knowledge_gap },
+        { h: "Original owners", v: (z) => z.owners.map((o) => `<span class="pill ${o.active ? "ok" : "bad"}" data-tip="${o.active ? "still active" : "gone quiet"}">${esc(o.name)} ${pct(o.share)}</span>`).join("") },
+        { h: "Who to ask", v: (z) => z.experts.length ? z.experts.map((e) => `<span class="pill ok">${esc(e)}</span>`).join("") : '<span class="pill bad">nobody recently</span>', text: (z) => z.experts.join(" ") }], Z)}`;
+  }
+  if (K.available) {
+    html += `<h3>How we checked the model</h3><div class="banner ${K.beats_baseline ? "" : "warn"}">${esc(K.note)}</div>
+      ${table([
+        { h: "Method", v: (r) => esc(r[0]) + (r[0] === K.best_model ? ' <span class="pill">chosen on validation data</span>' : "") },
+        { h: "AUC (1 = perfect, 0.5 = guessing)", v: (r) => r[1].auc }, { h: "Precision@10", v: (r) => r[1].precision_at_10 }], Object.entries(K.results))}
+      <p class="muted">Question asked: "will this file get a bug-fix commit in the next ${K.horizon_days} days?" About ${(K.base_rate * 100).toFixed(1)}% of file-moments in this history answered yes.</p>`;
+  } else {
+    html += `<div class="banner warn">${esc(K.reason)} Showing a simple rule-of-thumb ranking instead.</div>`;
+  }
+  html += `<h3>Riskiest files today <span class="muted" style="text-transform:none;letter-spacing:0">(method: ${esc(K.method)})</span></h3>
+    ${table([
+      { h: "File", v: (t) => fileLink(t.file), sort: (t) => t.file, text: (t) => t.file },
+      { h: "Risk", v: (t) => bar(t.risk) + Math.round(t.risk * 100), sort: (t) => t.risk },
+      { h: "Why", v: (t) => t.why.map((w) => `<span class="pill">${esc(w)}</span>`).join(""), text: (t) => t.why.join(" ") },
+      { h: "Changes / people / fixes", v: (t) => `${t.changes} / ${t.authors} / ${t.fixes}`, sort: (t) => t.changes },
+      { h: "Ghost code", v: (t) => t.ghost_share == null ? "-" : pct(t.ghost_share), sort: (t) => t.ghost_share ?? -1 }], K.top, { filter: true })}`;
+  $("#t-risk").innerHTML = html;
+}
+
+// ---------- bug lifetimes
+function renderLifetimes() {
+  const B = R.lifetimes;
+  if (!B || !B.available) { $("#t-lifetimes").innerHTML = `<h2>Bug lifetimes</h2><p class="muted">${esc(B ? B.reason : "Not available.")}</p>`; return; }
+  const max = Math.max(...B.histogram.map((h) => h.count), 1);
+  const hist = B.histogram.map((h) => `<div style="display:flex;gap:10px;align-items:center;margin:5px 0" data-tip="${h.count} bugs (${pct(h.share)})">
+      <div style="width:130px;font-size:13px" class="muted">${esc(h.label)}</div>
+      <div class="bar" style="flex:1;height:18px"><i style="width:${(h.count / max) * 100}%"></i></div><div style="width:90px;font-size:13px">${h.count} &middot; ${pct(h.share)}</div></div>`).join("");
+  $("#t-lifetimes").innerHTML = `
+    <h2>How long did bugs hide?</h2>
+    <p class="muted">For ${B.fixes_analyzed} bug-fix commits we looked at the lines each fix changed, used <code>git blame</code> to find when those lines were first written, and measured the gap (a simplified version of the research method "SZZ"). It is an estimate, not proof.</p>
+    <div class="kpis">
+      <div class="kpi"><div class="n">${Math.round(B.median_days)}d</div><div class="l">median bug lifetime</div></div>
+      <div class="kpi"><div class="n">${Math.round(B.p90_days)}d</div><div class="l">90% of bugs were found within this</div></div>
+      <div class="kpi"><div class="n">${pct(B.within_week_share)}</div><div class="l">fixed within a week</div></div>
+      <div class="kpi"><div class="n">${pct(B.over_year_share)}</div><div class="l">hid for over a year</div></div>
+    </div>
+    <h3>How long bugs lived</h3>${hist}
+    <div class="two"><div><h3>Where bugs were born</h3>
+      ${table([{ h: "File", v: (r) => fileLink(r.file), text: (r) => r.file }, { h: "Bugs traced", v: (r) => r.bugs, sort: (r) => r.bugs }], B.bug_birthplaces)}</div>
+    <div><h3>Does change size matter?</h3>
+      ${B.size_effect.length ? table([{ h: "Commit size", v: (r) => esc(r.bucket) }, { h: "Commits", v: (r) => r.commits },
+        { h: "Later blamed for a bug", v: (r) => bar(Math.min(1, r.later_fixed_share * 2)) + pct(r.later_fixed_share) }], B.size_effect) : '<p class="muted">Not enough commits to compare.</p>'}
+      <p class="muted" style="font-size:13px">Share of commits whose lines were later changed by a bug fix.</p></div></div>
+    <h3>The longest-hidden bugs</h3>
+    ${table([{ h: "Hid for", v: (r) => `<b>${r.days}</b> days`, sort: (r) => r.days }, { h: "File", v: (r) => fileLink(r.file) },
+      { h: "Born in", v: (r) => `<span class="mono">${esc(r.born_sha)}</span> ${esc(r.born_on)}<br><span class="muted">${esc(r.born_in)}</span>` },
+      { h: "Fixed in", v: (r) => `<span class="mono">${esc(r.fix_sha)}</span> ${esc(r.fixed_on)}<br><span class="muted">${esc(r.fix_message)}</span>` }], B.slowest)}`;
+  bindFiles($("#t-lifetimes"));
+}
+
+// ---------- forensics
+function renderForensics() {
+  $("#t-forensics").innerHTML = `
+    <h2>Bug forensics</h2>
+    <div class="two"><div>
+    <h3>1. Trace a piece of code</h3>
+    <p class="muted">Paste a line of code. We find the commit that first wrote it, who wrote it, and the bug fixes that came after in the same files.</p>
+    <textarea id="needle" placeholder="e.g.  if value is None:"></textarea>
+    <div class="row" style="margin-top:8px"><button class="go" id="trace">Trace it</button>
+      <label class="muted"><input type="checkbox" id="rx"> regex mode</label></div>
+    <div id="traceOut"></div></div>
+    <div><h3>2. A file's biography</h3>
+    <div class="row"><input type="text" id="fpath" placeholder="path of a file, e.g. src/click/core.py" list="flist"><button id="bio" class="go">Biography</button></div>
+    <datalist id="flist">${[...new Set([...(R.danger_zones || []).map((z) => z.file), ...R.risk.top.map((t) => t.file)])].map((f) => `<option value="${esc(f)}">`).join("")}</datalist>
+    <div id="bioOut"></div></div></div>`;
+  $("#trace").onclick = trace; $("#bio").onclick = biography;
+  $("#fpath").addEventListener("keydown", (e) => { if (e.key === "Enter") biography(); });
+}
+function commitRows(rows, withFile) {
+  return table([{ h: "Date", v: (r) => esc(r.date) }, { h: "Commit", v: (r) => `<span class="mono">${esc(r.short)}</span>` }, { h: "Author", v: (r) => esc(r.author) },
+    { h: "Message", v: (r) => (r.is_fix ? '<span class="pill bad">fix</span> ' : "") + esc(r.subject) + (withFile && r.file ? `<br><span class="muted mono">${esc(r.file)}</span>` : "") }], rows);
+}
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: jobId, ...body }) });
+  return { ok: r.ok, data: await r.json() };
+}
+async function trace() {
+  const { ok, data } = await post("/api/trace", { needle: $("#needle").value, regex: $("#rx").checked });
+  if (!ok) { $("#traceOut").innerHTML = `<div class="banner warn">${esc(data.error)}</div>`; return; }
+  $("#traceOut").innerHTML = `<div class="banner">${esc(data.story)}</div>
+    ${data.now.length ? `<h3>Where it lives today</h3><div class="scroll"><table>${data.now.map((w) => `<tr><td class="mono">${esc(w.file)}:${esc(w.line)}</td><td class="mono">${esc(w.text)}</td></tr>`).join("")}</table></div>` : ""}
+    ${data.changes.length ? `<h3>Commits that added or removed it</h3>${commitRows(data.changes)}` : ""}
+    ${data.aftermath.length ? `<h3>Bug fixes afterwards in the same files</h3>${commitRows(data.aftermath, true)}` : ""}`;
+}
+async function biography() {
+  const { ok, data } = await post("/api/file", { path: $("#fpath").value });
+  if (!ok) { $("#bioOut").innerHTML = `<div class="banner warn">${esc(data.error)}</div>`; return; }
+  const comp = data.companions || [];
+  $("#bioOut").innerHTML = `<div class="banner">${esc(data.story)}</div>
+    <h3>Main authors</h3>${data.authors.map((a) => `<span class="pill">${esc(a[0])} &times; ${a[1]}</span>`).join("")}
+    <h3>Change companions <span class="muted" style="text-transform:none;letter-spacing:0">(files that usually change with it)</span></h3>
+    ${comp.length ? table([{ h: "File", v: (c) => fileLink(c.file), text: (c) => c.file }, { h: "Changed together", v: (c) => c.together + " times", sort: (c) => c.together },
+        { h: "How often", v: (c) => bar(c.confidence, true) + pct(c.confidence), sort: (c) => c.confidence }], comp)
+      + `<p class="muted" style="font-size:13px">"How often" = of the commits touching this file, the share that also touched the companion. A hidden link: check the companion before editing.</p>`
+      : '<p class="muted">No strong companions found.</p>'}
+    ${data.fixes.length ? `<h3>Its bug fixes (latest)</h3>${commitRows(data.fixes)}` : ""}
+    <h3>Recent timeline</h3>${commitRows([...data.timeline].reverse())}`;
+  bindFiles($("#bioOut"));
+}
+
+// ---------- fossils and ghosts
+function renderFossils() {
+  const D = R.strata;
+  if (!D.available) { $("#t-fossils").innerHTML = `<h2>Fossils &amp; ghosts</h2><p>${esc(D.reason)}</p>`; return; }
+  $("#t-fossils").innerHTML = `
+    <h2>Fossils &amp; ghost code</h2>
+    <div class="kpis">
+      <div class="kpi"><div class="n">${pct(D.ghost_share)}</div><div class="l">of living code was written by people silent for over a year</div></div>
+      <div class="kpi"><div class="n">${D.departed_authors.length}</div><div class="l">departed authors still own living code</div></div></div>
+    <h3>Departed authors still owning code</h3>
+    ${D.departed_authors.length ? table([{ h: "Name", v: (a) => esc(a.name) }, { h: "Living lines", v: (a) => a.lines_alive.toLocaleString(), sort: (a) => a.lines_alive }, { h: "Last commit", v: (a) => esc(a.last_commit) }], D.departed_authors) : '<p class="muted">None - everyone who owns code is still active.</p>'}
+    <h3>Most ghost-owned files</h3>
+    ${table([{ h: "File", v: (f) => fileLink(f.file), text: (f) => f.file }, { h: "Ghost share", v: (f) => bar(f.ghost_share) + pct(f.ghost_share), sort: (f) => f.ghost_share }, { h: "Lines", v: (f) => f.lines, sort: (f) => f.lines }], D.ghost_files)}
+    <h3>Oldest files</h3>
+    ${table([{ h: "File", v: (f) => fileLink(f.file), text: (f) => f.file }, { h: "Median line age", v: (f) => f.median_age_years + " years", sort: (f) => f.median_age_years }], D.oldest_files)}
+    <h3>Fossils: the oldest surviving lines</h3>
+    ${table([{ h: "Written", v: (f) => esc(f.date) }, { h: "By", v: (f) => esc(f.author) }, { h: "Where", v: (f) => fileLink(f.file) }, { h: "The line", v: (f) => `<span class="mono">${esc(f.text)}</span>` }], D.fossils)}`;
+  bindFiles($("#t-fossils"));
+}
+
+// ---------- ask the repo
+const SUGGEST = ["Why did the project go quiet at some point?", "Who should I ask before changing the riskiest file?",
+  "What were the biggest turning points in this history?", "Which areas have the most bug fixes and why?"];
+function renderAsk() {
+  $("#t-ask").innerHTML = `<h2>Ask the repository</h2>
+    <p class="muted">Ask in plain English. We search the history for related commits, then a free AI (your FreeLLM Router) answers using only those facts, with commit ids you can check. Start the router first (its <b>start.bat</b>).</p>
+    <div class="row">${SUGGEST.map((q) => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
+    <div id="chat"><div class="msg ai">Hello! Ask me anything about this repository's history.</div></div>
+    <div class="row"><input type="text" id="q" placeholder="Why did the bug count rise in 2022?"><button class="go" id="askBtn">Ask</button></div>`;
+  $("#askBtn").onclick = askRepo;
+  $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter") askRepo(); });
+  $("#t-ask").querySelectorAll(".chip[data-q]").forEach((b) => b.onclick = () => { $("#q").value = b.dataset.q; askRepo(); });
+}
+function addMsg(cls, html) {
+  const d = document.createElement("div"); d.className = "msg " + cls; d.innerHTML = html; $("#chat").appendChild(d);
+  $("#chat").scrollTop = $("#chat").scrollHeight; return d;
+}
+async function askRepo() {
+  const q = $("#q").value.trim(); if (!q) return;
+  $("#q").value = ""; addMsg("me", esc(q));
+  const wait = addMsg("ai", "Searching the history and thinking...");
+  $("#askBtn").disabled = true;
+  try {
+    const { ok, data } = await post("/api/ask", { question: q });
+    if (!ok) { wait.innerHTML = `<span style="color:var(--bad)">${esc(data.error)}</span>`; return; }
+    const body = esc(data.answer).replace(/\[([0-9a-f]{7,8})\]/g, '<span class="cite">$1</span>');
+    const cm = data.commits.slice(0, 6).map((c) => `<span class="cite" title="${esc(c.subject)}">${esc(c.sha)}</span> ${esc(c.date)} ${esc(c.subject.slice(0, 60))}`).join("<br>");
+    wait.innerHTML = body + `<small>${data.served_by ? "Answered by " + esc(data.served_by) + ". " : ""}${data.commits.length ? "<br>Related commits searched:<br>" + cm : "No related commit messages were found."}</small>`;
+  } catch { wait.innerHTML = '<span style="color:var(--bad)">Could not reach the app.</span>'; }
+  finally { $("#askBtn").disabled = false; }
+}
+</script>
+</body>
+</html>
